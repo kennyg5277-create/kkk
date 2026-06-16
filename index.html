@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RPG 屬性反應戰鬥遊戲 - 跨平台網頁版</title>
+    <style>
+        body {
+            background-color: #f0f2f5;
+            font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .game-window {
+            width: 440px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        #lblTime { color: red; }
+        .main-area {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 65px);
+            grid-gap: 10px;
+        }
+        .grid-btn {
+            width: 65px;
+            height: 65px;
+            background-color: #e0e0e0;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            transition: background-color 0.1s;
+        }
+        .grid-btn:active { background-color: #bbb; }
+        .attributes-panel {
+            width: 130px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        #lblHP { color: crimson; }
+        #lblAttack { color: royalblue; }
+        #lblDefense { color: forestgreen; }
+        #lblLuck { color: darkorange; }
+        
+        .status-text {
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+            height: 45px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .start-btn-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+        #btnStart {
+            width: 160px;
+            padding: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        #btnStart:disabled { background-color: #cccccc; cursor: not-allowed; }
+        
+        /* 左右陣營互動區 */
+        .battle-arena {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+        .arena-panel {
+            width: 190px;
+            height: 70px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            padding: 8px;
+            box-sizing: border-box;
+            color: white;
+            transition: transform 0.05s; /* 用於抖動特效 */
+        }
+        #pnlMonster { background-color: #1e0a0a; }
+        #pnlPlayer { background-color: #0a141e; }
+        .panel-name { font-weight: bold; font-size: 14px; margin-bottom: 5px; }
+        .panel-hp { font-family: Consolas, monospace; font-size: 14px; }
+        
+        /* 戰鬥日誌 */
+        #rtxtBattleLog {
+            width: 100%;
+            height: 160px;
+            background-color: black;
+            color: #ccc;
+            border-radius: 6px;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+        
+        /* 特效 class */
+        .shake { animation: shakeAnim 0.25s infinite; }
+        .jump { animation: jumpAnim 0.15s ease; }
+        @keyframes shakeAnim {
+            0% { transform: translate(0, 0); }
+            20% { transform: translate(-5px, 4px); }
+            40% { transform: translate(4px, -4px); }
+            60% { transform: translate(-4px, -3px); }
+            80% { transform: translate(3px, 3px); }
+            100% { transform: translate(0, 0); }
+        }
+        @keyframes jumpAnim {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+            100% { transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-window">
+    <div class="header-info">
+        <span id="lblLevel">Level: 1</span>
+        <span id="lblTime">Time: 15s</span>
+    </div>
+
+    <div class="main-area">
+        <div class="grid-container">
+            <div class="grid-btn" id="btn7" onclick="gridButtonClick(7)"></div>
+            <div class="grid-btn" id="btn8" onclick="gridButtonClick(8)"></div>
+            <div class="grid-btn" id="btn9" onclick="gridButtonClick(9)"></div>
+            <div class="grid-btn" id="btn4" onclick="gridButtonClick(4)"></div>
+            <div class="grid-btn" id="btn5" onclick="gridButtonClick(5)"></div>
+            <div class="grid-btn" id="btn6" onclick="gridButtonClick(6)"></div>
+            <div class="grid-btn" id="btn1" onclick="gridButtonClick(1)"></div>
+            <div class="grid-btn" id="btn2" onclick="gridButtonClick(2)"></div>
+            <div class="grid-btn" id="btn3" onclick="gridButtonClick(3)"></div>
+        </div>
+
+        <div class="attributes-panel">
+            <div id="lblHP">❤️ HP: 0</div>
+            <div id="lblAttack">⚔️ 攻擊: 0</div>
+            <div id="lblDefense">🛡️ 防禦: 0</div>
+            <div id="lblLuck">⭐ 運氣: 0</div>
+        </div>
+    </div>
+
+    <div class="status-text" id="lblStatus">準備好了嗎？<br>請按開始挑戰！</div>
+
+    <div class="start-btn-container">
+        <button id="btnStart" onclick="btnStartClick()">開始挑戰</button>
+    </div>
+
+    <div class="battle-arena">
+        <div class="arena-panel" id="pnlMonster">
+            <div class="panel-name" id="lblMonsterName">👹 尚未遭遇怪物</div>
+            <div class="panel-hp" id="lblMonsterHP">HP: -- / --</div>
+        </div>
+        <div class="arena-panel" id="pnlPlayer">
+            <div class="panel-name" id="lblPlayerName">🛡️ 玩家勇者</div>
+            <div class="panel-hp" id="lblPlayerHP">HP: --</div>
+        </div>
+    </div>
+
+    <div id="rtxtBattleLog"> 這裡將會顯示激烈的戰鬥過程...<br></div>
+</div>
+
+<script>
+    // 核心遊戲變數 (與 C# 完全同步)
+    let hp = 0, attack = 0, defense = 0, luck = 0;
+    let totalScore = 0, levelScore = 0, currentTarget = 0, level = 1, levelTimeLeft = 15, currentItemType = 0;
+    let monsterHP = 0, monsterMaxHP = 0, monsterAttack = 0, monsterDefense = 0;
+    let isPlayerTurn = true, isFirstGame = true, isGameRunning = false;
+
+    let gameIntervalObj, clockIntervalObj, battleIntervalObj;
+
+    // 鍵盤事件監聽 (支援右側數字鍵盤)
+    window.addEventListener('keydown', function(e) {
+        if (!isGameRunning) return;
+        let pressed = 0;
+        if (e.key >= '1' && e.key <= '9') pressed = parseInt(e.key);
+        else return;
+        checkAnswer(pressed);
+    });
+
+    function updateAttributeUI() {
+        document.getElementById('lblHP').innerText = `❤️ HP: ${hp}`;
+        document.getElementById('lblAttack').innerText = `⚔️ 攻擊: ${attack}`;
+        document.getElementById('lblDefense').innerText = `🛡️ 防禦: ${defense}`;
+        document.getElementById('lblLuck').innerText = `⭐ 運氣: ${luck}`;
+        document.getElementById('lblPlayerHP').innerText = `🩸 HP: ${hp}`;
+    }
+
+    function btnStartClick() {
+        if (isFirstGame) {
+            totalScore = 0; levelScore = 0; level = 1; currentTarget = 0;
+            hp = 20; attack = 5; defense = 2; luck = 1;
+            document.getElementById('rtxtBattleLog').innerHTML = "";
+            appendLog("【新冒險開始】請在九宮格內拼命收集屬性結晶！\n", "white");
+            isFirstGame = false;
+        } else {
+            appendLog(`\n【進入第 ${level} 關】請準備收集資源！\n`, "white");
+        }
+
+        levelTimeLeft = 15;
+        document.getElementById('lblLevel').innerText = `Level: ${level}`;
+        document.getElementById('lblTime').innerText = `Time: ${levelTimeLeft}s`;
+        
+        isGameRunning = true;
+        updateAttributeUI();
+        document.getElementById('lblStatus').innerHTML = `第 ${level} 關 開始！`;
+        document.getElementById('btnStart').disabled = true;
+
+        // 調速公式：基礎 1200ms，每關快 200ms，最快 300ms
+        let speed = Math.max(300, 1200 - (level - 1) * 200);
+        gameIntervalObj = setInterval(gameTick, speed);
+        clockIntervalObj = setInterval(clockTick, 1000);
+    }
+
+    function clockTick() {
+        levelTimeLeft--;
+        document.getElementById('lblTime').innerText = `Time: ${levelTimeLeft}s`;
+        if (levelTimeLeft <= 0) {
+            startBattlePhase();
+        }
+    }
+
+    function gameTick() {
+        clearLights();
+        setTimeout(() => {
+            if (!isGameRunning) return;
+            currentTarget = Math.floor(Math.random() * 9) + 1;
+            
+            // 權重抽籤法：星星掉落率降低至 10%
+            let roll = Math.floor(Math.random() * 10) + 1;
+            if (roll <= 3) currentItemType = 1;      // ❤️ (30%)
+            else if (roll <= 6) currentItemType = 2; // ⚔️ (30%)
+            else if (roll <= 9) currentItemType = 3; // 🛡️ (30%)
+            else currentItemType = 4;                // ⭐ (10%)
+
+            lightUp(currentTarget, currentItemType);
+        }, 100);
+    }
+
+    function gridButtonClick(num) {
+        if (!isGameRunning) return;
+        checkAnswer(num);
+    }
+
+    function checkAnswer(pressed) {
+        if (pressed === currentTarget && currentItemType !== 0) {
+            totalScore++; levelScore++;
+            let statusLbl = document.getElementById('lblStatus');
+            if (currentItemType === 1) { hp += 10; statusLbl.innerHTML = "獲得愛心！❤️<br>HP +10"; }
+            if (currentItemType === 2) { attack += 1; statusLbl.innerHTML = "獲得神劍！⚔️<br>攻擊力 +1"; }
+            if (currentItemType === 3) { defense += 1; statusLbl.innerHTML = "獲得堅盾！🛡️<br>防禦力 +1"; }
+            if (currentItemType === 4) { luck += 1; statusLbl.innerHTML = "好運降臨！⭐<br>運氣 +1"; }
+            currentItemType = 0;
+            updateAttributeUI();
+            document.getElementById('btn' + pressed).innerText = "";
+        } else if (pressed !== currentTarget) {
+            document.getElementById('lblStatus').innerText = "揮空了！";
+        }
+    }
+
+    function clearLights() {
+        for(let i=1; i<=9; i++) {
+            let btn = document.getElementById('btn' + i);
+            btn.style.backgroundColor = "#e0e0e0";
+            btn.innerText = "";
+        }
+    }
+
+    function lightUp(pos, type) {
+        let btn = document.getElementById('btn' + pos);
+        if (type === 1) { btn.style.backgroundColor = "tomato"; btn.innerText = "❤️"; }
+        if (type === 2) { btn.style.backgroundColor = "cornflowerblue"; btn.innerText = "⚔️"; }
+        if (type === 3) { btn.style.backgroundColor = "lightgreen"; btn.innerText = "🛡️"; }
+        if (type === 4) { btn.style.backgroundColor = "gold"; btn.innerText = "⭐"; }
+    }
+
+    function startBattlePhase() {
+        clearInterval(gameIntervalObj);
+        clearInterval(clockIntervalObj);
+        isGameRunning = false;
+        clearLights();
+
+        monsterMaxHP = 30 + (level - 1) * 20;
+        monsterHP = monsterMaxHP;
+        monsterAttack = 8 + (level - 1) * 3;
+        monsterDefense = 1 + (level - 1) * 2;
+
+        let name = level % 2 === 0 ? "惡魔史萊姆" : "石頭巨魔";
+        document.getElementById('lblMonsterName').innerText = `👹 ${name} (Lv.${level})`;
+        document.getElementById('lblMonsterHP').innerText = `🩸 HP: ${monsterHP} / ${monsterMaxHP}`;
+        document.getElementById('lblPlayerHP').innerText = `🩸 HP: ${hp}`;
+
+        appendLog(`\n=== 第 ${level} 關 戰鬥開始 ===\n`, "yellow");
+        appendLog("⚔️ 遭遇野生的敵方生物！\n", "white");
+        isPlayerTurn = true;
+
+        // 互互毆速度：1.2秒一下
+        battleIntervalObj = setInterval(battleTick, 1200);
+    }
+
+    function battleTick() {
+        if (hp <= 0 || monsterHP <= 0) {
+            clearInterval(battleIntervalObj);
+            endBattlePhase();
+            return;
+        }
+
+        if (isPlayerTurn) {
+            let critChance = Math.min(50, luck * 5);
+            let isCrit = (Math.floor(Math.random() * 100) + 1) <= critChance;
+            let baseDamage = Math.max(1, attack - monsterDefense);
+            let finalDamage = isCrit ? baseDamage * 2 : baseDamage;
+
+            monsterHP = Math.max(0, monsterHP - finalDamage);
+            
+            // 特效：怪物挨打震動
+            triggerEffect('pnlMonster', 'shake');
+
+            if (isCrit) {
+                appendLog("💥【玩家】使出必殺一擊!! 重擊怪物造成了 ", "cyan");
+                appendLog(`${finalDamage}`, "gold");
+                appendLog(" 點傷害！\n", "cyan");
+            } else {
+                appendLog(`⚔️【玩家】發動攻擊，對怪物造成 ${finalDamage} 點傷害。\n`, "cyan");
+            }
+            document.getElementById('lblMonsterHP').innerText = `🩸 HP: ${monsterHP} / ${monsterMaxHP}`;
+            isPlayerTurn = false;
+        } else {
+            let dodgeChance = Math.min(50, luck * 5);
+            let isDodge = (Math.floor(Math.random() * 100) + 1) <= dodgeChance;
+
+            if (isDodge) {
+                // 特效：玩家完美閃避跳躍
+                triggerEffect('pnlPlayer', 'jump');
+                appendLog("✨【玩家】身輕如燕！憑藉絕佳運氣 ", "lime");
+                appendLog("⭐ 完美閃避", "gold");
+                appendLog(" 了敵人的攻擊！\n", "lime");
+            } else {
+                let finalDamage = Math.max(1, monsterAttack - defense);
+                hp = Math.max(0, hp - finalDamage);
+
+                // 特效：玩家挨打震動
+                triggerEffect('pnlPlayer', 'shake');
+                appendLog(`👹【怪物】猛烈反擊，對你造成 {finalDamage} 點創傷！\n`.replace("{finalDamage}", finalDamage), "tomato");
+                updateAttributeUI();
+            }
+            isPlayerTurn = true;
+        }
+    }
+
+    function triggerEffect(id, className) {
+        let el = document.getElementById(id);
+        el.classList.add(className);
+        setTimeout(() => el.classList.remove(className), 250);
+    }
+
+    function endBattlePhase() {
+        if (hp > 0) {
+            if (level === 5) {
+                appendLog("🏆【系統】神話誕生！你擊敗了最終關卡的守護者！\n\n", "gold");
+                triggerGameEnding();
+                return;
+            }
+            appendLog("🏆【系統】捷報！你成功擊敗了怪物！\n\n", "lime");
+            alert(`戰鬥勝利！\n\n你用剩餘的 ${hp} HP 準備挑戰下一關！`);
+
+            level++;
+            levelScore = 0;
+            currentItemType = 0;
+            document.getElementById('lblLevel').innerText = `Level: ${level}`;
+            document.getElementById('lblTime').innerText = `Time: 15s`;
+            document.getElementById('lblStatus').innerHTML = "戰鬥結束。請檢視上方數據，<br>確認後點擊下方按鈕繼續！";
+            
+            let btn = document.getElementById('btnStart');
+            btn.disabled = false;
+            btn.innerText = "進入下一關";
+        } else {
+            appendLog("💀【系統】眼前一黑... 你被怪物徹底擊敗了。\n=== GAME OVER ===\n", "red");
+            alert(`勝敗乃兵家常事。\n你在第 ${level} 關被怪物擊倒了。\n總共奪得寶物次數：${totalScore} 次！`);
+            resetToStart("開始挑戰");
+        }
+    }
+
+    function triggerGameEnding() {
+        let title = "";
+        let msg = `══════════════════════════\n       🎉 恭 賀 通 關 ─ 大 結 局 🎉       \n══════════════════════════\n\n`;
+        msg += `最終狀態 ➔ HP: ${hp} | ATK: ${attack} | DEF: ${defense} | LUCK: ${luck}\n`;
+        msg += `總共奪得寶物：${totalScore} 次！\n\n`;
+
+        if (luck >= 5) {
+            title = "被命運女神眷顧的至高聖勇者 (👑 完美神話結局)";
+            msg += "【終局評價：神話級】\n縱使在星星極度罕見的亂世中，你依然憑藉著強運與神速，收集到了傳說中的運氣結晶！你化身為不滅的閃光，淨化了最終魔王！✨";
+        } else {
+            title = "歷經千錘百鍊的鋼鐵大劍豪 (⚔️ 傳奇英雄結局)";
+            msg += "【終局評價：傳奇級】\n你沒有天生的好運氣，但你純粹靠著極致的反應力與千錘百鍊的扎實手速硬生生殺出一條血路！你用凡人的刀劍將魔王斬落！🛡️";
+        }
+
+        alert(msg);
+        document.getElementById('rtxtBattleLog').innerHTML = "";
+        appendLog(`【遊戲通關】恭喜獲得終局稱號：\n🏆 ${title} 🏆\n\n感謝遊玩！`, "gold");
+        resetToStart("重頭開始挑戰");
+    }
+
+    function resetToStart(btnText) {
+        let btn = document.getElementById('btnStart');
+        btn.disabled = false;
+        btn.innerText = btnText;
+        document.getElementById('lblStatus').innerHTML = "點擊按鈕開啟新挑戰";
+        isFirstGame = true;
+    }
+
+    function appendLog(text, color) {
+        let log = document.getElementById('rtxtBattleLog');
+        let colorMap = {
+            "white": "#ffffff", "yellow": "#ffff00", "cyan": "#00ffff",
+            "gold": "#ffd700", "lime": "#00ff00", "tomato": "#ff6347", "red": "#ff0000"
+        };
+        let hexColor = colorMap[color] || "#ccc";
+        log.innerHTML += `<span style="color: ${hexColor}">${text}</span>`;
+        log.scrollTop = log.scrollHeight; // 自動捲動到最底下
+    }
+</script>
+</body>
+</html>
